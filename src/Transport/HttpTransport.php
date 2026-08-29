@@ -18,6 +18,7 @@ use Switon\Mcp\Event\TransportRead;
 use Switon\Mcp\Event\TransportWrite;
 use Switon\Mcp\SessionInterface;
 
+use function array_key_exists;
 use function in_array;
 use function is_array;
 use function is_string;
@@ -91,7 +92,12 @@ class HttpTransport implements HttpTransportInterface
             $this->response->setHeader(self::SESSION_HEADER, $this->random->chars(20));
         }
 
-        $this->response->raw(Json::stringify($response), 'application/json');
+        // Notification senders rely on the HTTP status because they expect no RPC reply.
+        $status = 200;
+        if (!array_key_exists('id', $request) && isset($response['error'])) {
+            $status = ($response['error']['code'] ?? null) === -32000 ? 500 : 400;
+        }
+        $this->response->raw(Json::stringify($response), 'application/json', $status);
 
         return $this->response;
     }

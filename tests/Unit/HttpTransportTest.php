@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Switon\Mcp\Tests\Unit;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use RuntimeException;
 use Switon\Core\Attribute\Autowired;
 use Switon\Core\InputInterface;
 use Switon\Core\StopFlow;
@@ -15,6 +16,8 @@ use Switon\Http\ResponseInterface;
 use Switon\Http\ServerInterface;
 use Switon\Mcp\Event\TransportRead;
 use Switon\Mcp\Event\TransportWrite;
+use Switon\Mcp\HttpServer;
+use Switon\Mcp\NotificationsInterface;
 use Switon\Mcp\Transport\HttpTransport;
 use Switon\Mcp\Transport\HttpTransportInterface;
 use Switon\Mcp\Tests\TestCase;
@@ -112,6 +115,42 @@ class HttpTransportTest extends TestCase
 
         $this->assertSame(202, $this->response->getStatusCode());
         $this->assertNull($this->response->getContent());
+    }
+
+    public function testFailedInitializationNotificationReturnsHttpServerError(): void
+    {
+        $notifications = $this->createStub(NotificationsInterface::class);
+        $notifications->method('handle')->willThrowException(new RuntimeException('notify failed'));
+        $this->container->set(NotificationsInterface::class, $notifications);
+        $this->seedRequest('{"jsonrpc":"2.0","method":"notifications/initialized"}', 'application/json, text/event-stream');
+
+        $response = $this->make(HttpServer::class)->handle();
+
+        $this->assertSame(500, $response->getStatusCode());
+        $this->assertSame(-32000, json_decode($response->getContent(), true)['error']['code']);
+    }
+
+    public function testInvalidNotificationParamsReturnHttpBadRequest(): void
+    {
+        $this->seedRequest('{"jsonrpc":"2.0","method":"notifications/initialized","params":null}', 'application/json, text/event-stream');
+
+        $response = $this->make(HttpServer::class)->handle();
+
+        $this->assertSame(400, $response->getStatusCode());
+        $this->assertSame(-32602, json_decode($response->getContent(), true)['error']['code']);
+    }
+
+    public function testIdentifiedToolFailureRemainsAnHttpSuccess(): void
+    {
+        $this->seedRequest(
+            '{"jsonrpc":"2.0","id":0,"method":"tools/call","params":{"name":"missing"}}',
+            'Application/JSON; charset=utf-8, text/event-stream; q=0.5',
+        );
+
+        $response = $this->make(HttpServer::class)->handle();
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertTrue(json_decode($response->getContent(), true)['result']['isError']);
     }
 
     public function testReadRejectsMissingAccept(): void
