@@ -68,7 +68,7 @@ class ProtocolHandlerTest extends TestCase
         ]);
 
         $this->assertSame(9, $response['id']);
-        $this->assertSame([], $response['result']);
+        $this->assertSame('{}', json_encode($response['result']));
     }
 
     public function testWrongOrMissingJsonRpcVersionCannotInvokeATool(): void

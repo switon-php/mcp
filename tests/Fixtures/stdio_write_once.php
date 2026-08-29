@@ -11,10 +11,13 @@ if (file_exists($packageVendor)) {
     require $repoRoot . '/tests/bootstrap.php';
 }
 
+use Switon\Mcp\ProtocolHandler;
+use Switon\Mcp\Tools;
 use Switon\Mcp\Transport\StdioTransport;
 use Switon\Testing\Container;
 
-$transport = (new Container())->make(StdioTransport::class);
+$container = new Container();
+$transport = $container->make(StdioTransport::class);
 $request = ['jsonrpc' => '2.0', 'id' => 7, 'method' => 'ping'];
-$response = ['jsonrpc' => '2.0', 'id' => 7, 'result' => []];
+$response = $container->make(ProtocolHandler::class)->handle($request, $container->make(Tools::class));
 $transport->write($request, $response);

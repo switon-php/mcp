@@ -61,16 +61,12 @@ class HttpTransportTest extends TestCase
             accept: 'application/json, text/event-stream',
         );
 
-        $this->pipe([
-            'jsonrpc' => '2.0',
-            'id' => 1,
-            'result' => [],
-        ]);
+        $this->container->make(\Switon\Mcp\HttpServer::class)->handle();
 
         $this->assertSame(200, $this->response->getStatusCode());
         $this->assertSame('application/json', $this->response->getHeader('Content-Type'));
         $this->assertSame(
-            '{"jsonrpc":"2.0","id":1,"result":[]}',
+            '{"jsonrpc":"2.0","id":1,"result":{}}',
             $this->response->getContent(),
         );
     }

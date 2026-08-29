@@ -53,6 +53,6 @@ class StdioTransportIntegrationTest extends TestCase
         fclose($pipes[2]);
         proc_close($proc);
 
-        $this->assertSame('{"jsonrpc":"2.0","id":7,"result":[]}', trim($stdout));
+        $this->assertSame('{"jsonrpc":"2.0","id":7,"result":{}}', trim($stdout));
     }
 }

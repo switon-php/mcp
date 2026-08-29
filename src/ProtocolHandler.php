@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Switon\Mcp;
 
 use Psr\EventDispatcher\EventDispatcherInterface;
+use stdClass;
 use Switon\Core\Attribute\Autowired;
 use Switon\Core\Json;
 use Switon\Mcp\Event\ToolCalled;
@@ -80,7 +81,7 @@ class ProtocolHandler implements ProtocolHandlerInterface
 
             $result = match ($method) {
                 'initialize' => $this->initialize($params),
-                'ping' => [],
+                'ping' => new stdClass(),
                 'tools/list' => $this->listTools($tools),
                 'tools/call' => $this->invokeTool($params, $tools),
                 'resources/list' => ['resources' => []],
