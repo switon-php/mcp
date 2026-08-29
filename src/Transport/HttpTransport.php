@@ -19,11 +19,15 @@ use Switon\Mcp\Event\TransportWrite;
 use Switon\Mcp\SessionInterface;
 
 use function array_key_exists;
+use function explode;
 use function in_array;
 use function is_array;
 use function is_string;
-use function str_contains;
+use function ltrim;
+use function preg_match;
+use function str_starts_with;
 use function strtolower;
+use function trim;
 
 /**
  * Streamable HTTP MCP over the current HTTP request/response.
@@ -67,7 +71,7 @@ class HttpTransport implements HttpTransportInterface
             BadRequestException::raise('MCP request body must be valid JSON.');
         }
 
-        if (!is_array($payload)) {
+        if (!is_array($payload) || !str_starts_with(ltrim($rawBody), '{')) {
             BadRequestException::raise('MCP request body must be a JSON object.');
         }
 
@@ -141,7 +145,14 @@ class HttpTransport implements HttpTransportInterface
     protected function assertAcceptsStreamableHttp(): void
     {
         $accept = strtolower($this->request->header('accept', ''));
-        if (!str_contains($accept, 'application/json') || !str_contains($accept, 'text/event-stream')) {
+        $accepted = [];
+        foreach (explode(',', $accept) as $range) {
+            if (preg_match('/;\s*q\s*=\s*0(?:\.0*)?\s*(?:;|$)/', $range)) {
+                continue;
+            }
+            $accepted[trim(explode(';', $range, 2)[0])] = true;
+        }
+        if (!isset($accepted['application/json'], $accepted['text/event-stream'])) {
             $this->response->raw(
                 Json::stringify([
                     'jsonrpc' => '2.0',

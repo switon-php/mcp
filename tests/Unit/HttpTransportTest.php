@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Switon\Mcp\Tests\Unit;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Switon\Core\Attribute\Autowired;
 use Switon\Core\InputInterface;
@@ -153,11 +154,15 @@ class HttpTransportTest extends TestCase
         $this->assertTrue(json_decode($response->getContent(), true)['result']['isError']);
     }
 
-    public function testReadRejectsMissingAccept(): void
+    #[TestWith(['application/json'])]
+    #[TestWith(['application/json-seq, text/event-stream'])]
+    #[TestWith(['application/json;q=0, text/event-stream'])]
+    #[TestWith(['application/json, text/event-stream; Q=0.000'])]
+    public function testReadRejectsMissingOrExcludedMediaType(string $accept): void
     {
         $this->seedRequest(
             rawBody: '{"jsonrpc":"2.0","id":1,"method":"ping"}',
-            accept: 'application/json',
+            accept: $accept,
         );
 
         try {
@@ -210,6 +215,13 @@ class HttpTransportTest extends TestCase
 
         $this->expectException(\Switon\Http\Exception\BadRequestException::class);
         $this->expectExceptionMessage('MCP request body must be a JSON object.');
+        $this->container->make(HttpTransport::class)->read();
+    }
+
+    public function testReadRejectsAnEmptyJsonArray(): void
+    {
+        $this->seedRequest(rawBody: ' [] ', accept: 'application/json, text/event-stream');
+        $this->expectException(\Switon\Http\Exception\BadRequestException::class);
         $this->container->make(HttpTransport::class)->read();
     }
 
