@@ -86,7 +86,7 @@ class ProtocolHandler implements ProtocolHandlerInterface
                 'tools/call' => $this->invokeTool($params, $tools),
                 'resources/list' => ['resources' => []],
                 'prompts/list' => ['prompts' => []],
-                default => UnsupportedMethodException::raise('Method not found'),
+                default => UnsupportedMethodException::raise('MCP method "{method}" is not supported. Use initialize, ping, tools/list, tools/call, resources/list or prompts/list.', ['method' => $method]),
             };
         } catch (UnsupportedMethodException|ToolNotFoundException $e) {
             return $this->error($request, -32601, $e->getMessage());
@@ -190,7 +190,7 @@ class ProtocolHandler implements ProtocolHandlerInterface
     {
         $name = $params['name'] ?? null;
         if (!is_string($name) || $name === '') {
-            InvalidParamsException::raise('name is required');
+            InvalidParamsException::raise('name is required for tools/call. Use the name returned by tools/list.');
         }
 
         $arguments = array_key_exists('arguments', $params) ? $params['arguments'] : [];

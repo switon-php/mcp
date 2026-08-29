@@ -307,7 +307,7 @@ class ProtocolHandlerTest extends TestCase
         ]);
 
         $this->assertSame(-32601, $response['error']['code']);
-        $this->assertSame('Method not found', $response['error']['message']);
+        $this->assertSame('MCP method "unknown/method" is not supported. Use initialize, ping, tools/list, tools/call, resources/list or prompts/list.', $response['error']['message']);
     }
 
     public function testToolsCallReturnsInvalidParamsWhenNameIsMissing(): void
@@ -323,7 +323,7 @@ class ProtocolHandlerTest extends TestCase
 
         $this->assertArrayNotHasKey('result', $response);
         $this->assertSame(-32602, $response['error']['code']);
-        $this->assertSame('name is required', $response['error']['message']);
+        $this->assertSame('name is required for tools/call. Use the name returned by tools/list.', $response['error']['message']);
     }
 
     public function testNotificationPingReturnsNoResponse(): void
