@@ -10,7 +10,7 @@ use Switon\Eventing\Severity;
 use Switon\Mcp\ToolInterface;
 
 /**
- * Emitted before an MCP tool handler runs.
+ * Emitted for a published name before defaults, required checks and scalar conversion.
  *
  * Log category: <code>switon.mcp.tool.calling</code>
  *

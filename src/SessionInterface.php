@@ -8,13 +8,13 @@ namespace Switon\Mcp;
  * Current MCP call facade: session id, HTTP headers, access credentials.
  *
  * Streamable HTTP: each POST carries client headers + {@see Transport\HttpTransportInterface::SESSION_HEADER}.
- * stdio / no HTTP request: id and tokens are null; headers empty.
+ * Values come from the current request. The application validates credentials and owns any stored state.
  *
  * @see \Switon\Mcp\Session
  */
 interface SessionInterface
 {
-    /** {@see Transport\HttpTransportInterface::SESSION_HEADER}, or null when absent. */
+    /** Incoming session id, or null when absent. Initialization sets the outgoing header separately. */
     public function getId(): ?string;
 
     /** Case-insensitive header read. */

@@ -9,7 +9,7 @@ use Switon\Core\Attribute\Autowired;
 use Switon\Mcp\StdioServerInterface;
 
 /**
- * CLI: mcp serve — run MCP over stdio.
+ * Run `mcp:serve` over stdio. Reserve stdout for JSON-RPC responses.
  *
  * @see \Switon\Mcp\StdioServerInterface
  */

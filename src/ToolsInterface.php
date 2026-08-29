@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Switon\Mcp;
 
+use Switon\Core\Attribute\AiEntry;
+
 /**
  * MCP tool catalog for list and invoke.
  *
  * @see \Switon\Mcp\Tools
  */
+#[AiEntry('mcp-tools', 'mcp-registry')]
 interface ToolsInterface
 {
     /** @return array<string, ToolInterface> Name to tool (null-schema entries omitted). */

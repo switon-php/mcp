@@ -9,18 +9,14 @@ use Switon\Core\ContainerInterface;
 use Switon\Core\ServiceProviderInterface;
 
 /**
- * Registers MCP services and runs tool discovery on boot.
+ * Run discovery on boot after the container has resolved the configured catalog.
  *
  * Road-signs:
- * - Configure {@see Tools} <code>$tools</code> (name => {@see ToolInterface} class);
- *   `call()` takes `name` + `arguments` only
- * - Optional scan: {@see ToolDiscovery} <code>$files</code> (default <code>@app/Mcp/Tool/*Tool.php</code>);
- *   missing dir is a no-op; explicit <code>$tools</code> wins on name clash
- * - Argument prep: {@see ArgumentBinderInterface} (defaults, required, string/integer)
- * - Inject {@see SessionInterface} in tools for <code>getId()</code> / headers / <code>getAccessKey()</code> (streamable HTTP)
- * - Serve over stdio with <code>bin/mcp-serve</code> / {@see Command\McpCommand} via {@see StdioServerInterface}
- * - Streamable HTTP: app controller injects {@see HttpServerInterface}
- * - Tool hooks: {@see Event\ToolCalling}, {@see Event\ToolCalled}
+ * - tool registration and discovery: ToolsInterface / ToolDiscoveryInterface
+ * - tool implementation and schema: ToolInterface / ToolSchema
+ * - argument binding and invocation: ArgumentBinderInterface / ProtocolHandlerInterface
+ * - HTTP and stdio serving: HttpServerInterface / StdioServerInterface
+ * - call lifecycle: ToolCalling / ToolCalled
  *
  * @see \Switon\Mcp\ToolsInterface
  * @see \Switon\Mcp\ToolDiscoveryInterface

@@ -4,29 +4,43 @@ declare(strict_types=1);
 
 namespace Switon\Mcp;
 
+use Switon\Core\Attribute\AiEntry;
+
 /**
  * Tool served over MCP.
  *
- * Guidance: a `tools/call` request carries only `{name, arguments}`. Implement
- * {@see schema()} and {@see call()} for that wire shape.
- * Guidance: prefer extending {@see AbstractTool} and cache with
- * <code>$this->schema ??= new ToolSchema(...)</code> (`tools/list` / bind may call {@see schema()} more than once).
+ * A `tools/call` request carries only `{name, arguments}`. Implement `schema()` and
+ * `call()` for this shape. A null schema disables the tool. Explicit registrations
+ * map names to classes in `Tools::$tools`.
+ *
+ * Guidance: Extend `AbstractTool` and cache the schema with `$this->schema ??= new ToolSchema(...)` because listing and binding can request it repeatedly.
  *
  * Road-signs:
- * - Base: {@see AbstractTool}
- * - Registration: {@see Tools::$tools} (`name => class`) or {@see ToolDiscovery}
- * - Schema: {@see ToolSchema}; null disables the tool
- * - Argument defaults / required / scalar typing: {@see ArgumentBinderInterface}
+ * - tool implementation / schema cache: AbstractTool
+ * - explicit registration / filesystem discovery: Tools / ToolDiscovery
+ * - tool parameters: ToolSchema
+ * - required arguments / defaults / scalar types: ArgumentBinderInterface
+ *
+ * @see \Switon\Mcp\AbstractTool
+ * @see \Switon\Mcp\Tools
+ * @see \Switon\Mcp\ToolDiscovery
+ * @see \Switon\Mcp\ToolSchema
+ * @see \Switon\Mcp\ArgumentBinderInterface
  */
+#[AiEntry('mcp-tool', 'mcp')]
 interface ToolInterface
 {
-    /** `null` disables this tool for the catalog. */
+    /**
+     * Return null to hide this name from both listing and invocation.
+     * Only cache a schema when it can be reused across names and callers.
+     */
     public function schema(string $name): ?ToolSchema;
 
     /**
      * @param array<string, mixed> $arguments Bound by {@see ArgumentBinderInterface::bind()}
      *
-     * @return mixed {@see ToolResult} for explicit success/failure; other values become a successful result
+     * @return mixed Strings pass through, other JSON values become text. Use
+     *     {@see ToolResult} for an explicit failure. A returned throwable also marks failure.
      */
     public function call(string $name, array $arguments): mixed;
 }

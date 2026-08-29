@@ -1,8 +1,6 @@
 # MCP FAQ {#mcp-faq}
 
-Short answers for tools, arguments, protocol errors, and the two transports.
-
-> **Prerequisites:** [MCP Package](README.md)
+Start with the [first tool call](README.md#first-call) to check discovery, binding and output together.
 
 ## Getting Started {#getting-started}
 
@@ -12,11 +10,11 @@ Extend `Switon\Mcp\AbstractTool`, implement `schema()` and `call()`, and place t
 
 ### What name do clients see? {#tool-name}
 
-Discovery publishes the class short name without a trailing `Tool`, in snake_case. `OrderStatusTool` becomes `order_status`. An entry under `Switon\Mcp\ToolsInterface` `tools` uses the config key instead, and that key wins when both exist.
+`OrderStatusTool` becomes `order_status`. An explicit entry wins when it uses the same name. A different key can publish a second name for that class. To publish only the alias, [remove the default discovery glob](README.md#configuration).
 
 ### How do I serve the catalog? {#serve}
 
-Stdio: `bash bin/mcp-serve` (it runs `mcp:serve`). Streamable HTTP: your controller calls `Switon\Mcp\HttpServerInterface::handle()`. See [Transport](README.md#transport).
+For stdio, the Switon skeleton runs `mcp:serve` through `bash bin/mcp-serve`. For HTTP, add [a controller](README.md#transport) for POST and DELETE.
 
 ## Tools {#tools}
 
@@ -44,7 +42,7 @@ A missing `app/Mcp/Tool/` directory is already a no-op.
 
 ### Why did `false` fail on a string field? {#bool-rejected}
 
-String and integer fields reject booleans. `"1"` still becomes `1`, and `1` still becomes `"1"`. See [Arguments](README.md#arguments).
+String and integer fields reject booleans. A declared boolean passes through unchanged. The binder accepts `"1"` for an integer field and `1` for a string field. Integers outside PHP’s range fail to avoid changing the requested ID. See [Arguments](README.md#arguments).
 
 ### Are extra fields an error? {#extra-fields}
 
@@ -58,25 +56,33 @@ No. It fills defaults, checks `required`, and coerces top-level `string` and `in
 
 ### When is a failure JSON-RPC, and when is it `isError`? {#error-shape}
 
-A bad envelope is JSON-RPC: missing method, a non-object `params`, a missing or non-string tool name, or non-object `arguments` (`-32602` for the param cases). After a tool is selected, unknown names, binder failures, and throws stay in the result as `isError: true` with text `{class, content}`. See [Call result](README.md#call-result).
+A missing tool name or a nonempty list in `arguments` produces `-32602`. A recognized call can still fail to find a published tool, bind its fields or complete its work. Those failures return `result.isError` so a client can display the reason. See [Call result](README.md#call-result).
+
+### Why did my tool never run? {#call-id}
+
+Send an integer or nonblank string `id` with `tools/call`. Zero is valid. Omitting the id suppresses both execution and the reply. An explicit invalid id returns `-32600`. An HTTP 202 alone does not prove that a tool ran.
 
 ### How do I surface binder failures as `-32602`? {#promote-invalid-params}
 
-Subclass `Switon\Mcp\ProtocolHandler`, override `call()`, and rethrow `Switon\Mcp\Exception\InvalidParamsException`. The default `call()` catches it and returns a tool result.
+Override `Switon\Mcp\ProtocolHandler::call()` and inspect the `ToolResult` from `parent::call()`. If its `content` is an `InvalidParamsException`, throw that exception. The outer handler maps it to `-32602`.
 
 ### What do `ToolCalling` and `ToolCalled` change? {#events}
 
-`Switon\Mcp\Event\ToolCalling` can replace `arguments` before binding. `Switon\Mcp\Event\ToolCalled` can replace `result` before the response is written. Neither runs when the tool name is unknown.
+`TransportRead` observes a decoded request. For a published tool, `ToolCalling` can replace its arguments before binding. `ToolCalled` receives the pre-binding argument map and can replace the encoded result, including a binding failure. `TransportWrite` can replace the outgoing envelope. Unknown tools skip both tool events.
 
 ## Transports {#transports}
 
-### What must the HTTP request include? {#http-request}
+### Why did the server return HTTP 406? {#http-request}
 
-`Accept` must include `application/json` and `text/event-stream`. A present `Origin` must be this host, or one of `allowedOrigins`. The body must be a JSON object. See [Configuration](README.md#configuration).
+Send `Accept: application/json, text/event-stream`. Both media types must be acceptable. `application/json-seq` is a different type and `q=0` excludes a type. A present `Origin` must be this host, or one of `allowedOrigins`. The body must be a JSON object. See [Configuration](README.md#configuration).
+
+### Why did initialization fail after the version was negotiated? {#initialization}
+
+Check the POST for `notifications/initialized`. HTTP 400 points to an invalid notification, such as `params: null`. For HTTP 500, check the application’s `NotificationsInterface` handler. A successful notification returns 202.
 
 ### Where does the session id come from? {#session-id}
 
-A successful `initialize` response sets `Mcp-Session-Id`. Later requests send that header. `Switon\Mcp\SessionInterface::getId()` reads the request, not the response just written.
+`initialize` sets `Mcp-Session-Id` on the response. `SessionInterface::getId()` reads the incoming header, so the new id normally appears on the next request. The application owns any persistent state tied to it. DELETE returns 204 without deleting application data.
 
 ### How does a tool see the caller credential? {#access-key}
 
@@ -86,12 +92,13 @@ Inject `Switon\Mcp\SessionInterface`. `getAccessKey()` returns the `Authorizatio
 
 ### `initialize` worked, but `tools/call` says the tool was not found {#not-found}
 
-The name is not in `all()`. Check the published name, an explicit `tools` key, and whether `schema()` returns `null`.
+The name is not in `all()`. Check the published name, an explicit `tools` key, and whether `schema()` returns `null`. A numeric name is still a string on the wire. Send `"name":"123"` for a tool registered as `123`.
 
-### The client shows a tool error instead of a protocol error {#is-error}
+### Why did a new tool stay invisible after deployment? {#is-error}
 
-That is the default for binder failures and tool throws. Promote `InvalidParamsException` only when the client should treat it as a bad request. See [Call result](README.md#call-result).
+Confirm the running server lists it, then refresh the client catalog. Switon MCP Client accepts `reload: true` on `mcp_tools`. The server advertises `listChanged: false`.
 
-### HTTP returns 406 {#accept}
+## Next {#next}
 
-The `Accept` header omitted `application/json` or `text/event-stream`.
+- [Guide](README.md#mcp-package)
+- [Design Rationale](design.md#design-rationale)

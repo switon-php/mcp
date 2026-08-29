@@ -77,6 +77,21 @@ class ToolDiscoveryTest extends TestCase
         $this->assertSame($explicit, $tools->all()['echo']);
     }
 
+    public function testAnExplicitAliasDoesNotReserveTheDiscoveredName(): void
+    {
+        $tool = new EchoTool();
+        $this->container->set(EchoTool::class, $tool);
+        $scanner = $this->createStub(ClassScannerInterface::class);
+        $scanner->method('scan')->willReturn([EchoTool::class]);
+        $tools = $this->make(Tools::class);
+        $tools->add('repeat', $tool);
+
+        $this->make(ToolDiscovery::class, ['classScanner' => $scanner, 'tools' => $tools])->discover();
+
+        $this->assertSame($tool, $tools->get('repeat'));
+        $this->assertSame($tool, $tools->get('echo'));
+    }
+
     public function testDiscoverNoOpWhenFilesEmpty(): void
     {
         $scanner = $this->createMock(ClassScannerInterface::class);

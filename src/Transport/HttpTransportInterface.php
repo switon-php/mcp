@@ -33,6 +33,6 @@ interface HttpTransportInterface
      */
     public function write(array $request, array $response): ResponseInterface;
 
-    /** Terminate the session named in `SESSION_HEADER`. */
+    /** Acknowledge DELETE with HTTP 204. Applications own any persistent session state. */
     public function terminate(): ResponseInterface;
 }

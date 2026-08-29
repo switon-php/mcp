@@ -1,56 +1,40 @@
 # Design Rationale {#design-rationale}
 
-`switon/mcp` keeps the tool catalog small and the same on stdio and HTTP.
-
-## See also {#see-also}
-
-- [MCP Package](README.md) — usage, configuration, and the public contract
-- [FAQ](faq.md#mcp-faq) — common questions and troubleshooting
-
----
-
 ## Core Problem {#core-problem}
 
-Tool servers drift as soon as each app invents its own wire format.
-
-- One tool casts JSON booleans into `""` and `0`.
-- Another tool reports a client mistake and a domain failure with the same JSON-RPC error.
-- A third tool binds the catalog to one transport, so HTTP and stdio diverge.
-
-The framework needs one catalog boundary that stays obvious in application code.
+A model asks for order `"42"`. A CLI process and an HTTP controller should agree on which tool handles the request, which value reaches PHP and what the model sees if the order is missing.
 
 ## Primary Goal {#primary-goal}
 
-`switon/mcp` standardizes the catalog and the envelope first, then leaves tool behavior to the app.
-
-- **Benefit:** a tool is `schema()` plus `call()`, on both transports.
-- **Benefit:** clients can read a tool failure and correct the next call.
-- **Cost:** resources, prompts, and a full JSON Schema engine stay outside.
+The tool author describes inputs in `schema()` and runs application code in `call()`. The same class can serve both transports. A simple tool can return a string or an array without constructing a JSON-RPC envelope.
 
 ## Core Choice {#core-choice}
 
-Each `tools/call` is one catalog lookup and one tool invocation.
+### Why separate registration from publication?
 
-- **The catalog** is a name map. Discovery only fills names that are not already registered.
-- **Binding** fills defaults, checks required fields, and coerces string and integer. Extra fields stay.
-- **Tool failures** become `ToolResult` with `isError`. Envelope mistakes stay JSON-RPC and never reach the tool.
-- **`ProtocolHandler::call()`** is the override point when an app wants binder failures to leave as `InvalidParamsException`.
+An explicit name reserves a slot before discovery runs. Returning `null` from `schema()` hides that entry from listing and lookup. Discovery still sees the reserved name and cannot fill it with another class. A different alias leaves the conventional name free. See [catalog lookup](README.md#catalog).
 
-That keeps application tools free of transport details.
+### Why require an id before invoking a tool?
+
+A tool can change application state. The server checks the JSON-RPC version and request ID before looking up the tool. A call without an ID cannot receive a result, so the server skips it. Reusing an ID does not deduplicate calls.
+
+### Which mistake can the model correct?
+
+A missing tool name leaves the server without a call to bind. The protocol handler returns a JSON-RPC error. A missing `orderId` on a named tool can be explained in a tool result. The default binder reports that failure before the application runs. A client can then supply the missing argument.
+
+An initialization notification has no request ID to match against a reply. HTTP clients use the delivery status to decide whether to continue. Reporting a failed notification as HTTP 200 would let the next call proceed after an incomplete handshake.
 
 ## Trade-Off {#trade-off}
 
-The binder is not a schema validator, and tool failures are not protocol errors.
+The binder accepts common scalar variations and checks required fields. A signed decimal string must still fit a PHP integer. A saturated cast could select another order. Nested values, enums and business rules remain the application’s responsibility.
 
-- **Benefit:** `"1"` and `1` coerce, while `true` and `false` do not become numbers or empty strings.
-- **Benefit:** an unknown tool or a thrown exception is visible to the model as text.
-- **Cost:** `additionalProperties: false` is only a published hint. Nested objects are not bound.
+The default result is one text block. A string passes through, while an array becomes JSON text. `ToolResult` lets a tool mark a failure explicitly. Thrown exceptions expose their class and message, so use a deliberate error payload when callers need a different explanation.
 
 ## Deliberate Simplicity {#deliberate-simplicity}
 
-The package ships the catalog, not a product server.
+The HTTP transport reads headers, issues an id and writes a response. The application owns routes, caller identity and persistent state. A stdio process uses the same protocol handler without an HTTP route. Neither transport requires application tools to manage a connection.
 
-- **HTTP routing and authorization** stay in the app controller.
-- **Session** exposes the id and the raw access key. It does not authenticate.
-- **Resources and prompts** answer with empty lists.
-- **Listeners** (`ToolCalling`, `ToolCalled`) adjust one call. They do not replace the catalog.
+## See also {#see-also}
+
+- [Guide](README.md#mcp-package)
+- [FAQ](faq.md#mcp-faq)

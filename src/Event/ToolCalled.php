@@ -11,7 +11,7 @@ use Switon\Eventing\Severity;
 use Switon\Mcp\ToolInterface;
 
 /**
- * Emitted after an MCP tool handler returns.
+ * Emitted for a resolved tool after encoding its result, including binding failures.
  *
  * Log category: <code>switon.mcp.tool.called</code>
  *
@@ -25,7 +25,7 @@ use Switon\Mcp\ToolInterface;
 class ToolCalled implements JsonSerializable
 {
     /**
-     * @param array<string, mixed> $arguments Arguments passed to the tool handler.
+     * @param array<string, mixed> $arguments Arguments after ToolCalling listeners, before defaults and coercion.
      * @param array<string, mixed> $result MCP <code>tools/call</code> result payload.
      */
     public function __construct(

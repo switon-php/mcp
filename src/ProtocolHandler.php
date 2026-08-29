@@ -157,6 +157,8 @@ class ProtocolHandler implements ProtocolHandlerInterface
     }
 
     /**
+     * Publish the registry name, description and input schema for each visible tool.
+     *
      * @return array<string, mixed>
      */
     protected function listTools(ToolsInterface $tools): array
@@ -237,7 +239,9 @@ class ProtocolHandler implements ProtocolHandlerInterface
     /**
      * Run one resolved tool after {@see Event\ToolCalling}.
      *
-     * Guidance: return {@see ToolResult}, or throw {@see Exception\InvalidParamsException} so {@see handle()} maps it to JSON-RPC.
+     * The default catches binder and handler exceptions as failed tool results.
+     * An override can rethrow {@see InvalidParamsException} from the result content
+     * to return a JSON-RPC parameter error instead.
      *
      * @param array<string, mixed> $arguments
      */

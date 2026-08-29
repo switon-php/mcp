@@ -2,15 +2,7 @@
 
 [![MCP CI](https://img.shields.io/github/actions/workflow/status/switon-php/mcp/ci.yml?branch=main&label=MCP%20CI)](https://github.com/switon-php/mcp/actions/workflows/ci.yml) [![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777BB4)](https://www.php.net/)
 
-Switon's Model Context Protocol layer: one tool catalog served over stdio or streamable HTTP.
-
-## Highlights
-
-- **Tool contract:** `schema()` describes arguments and `call()` runs them.
-- **One catalog:** explicit names and discovered `app/Mcp/Tool/*Tool.php` classes share the same map.
-- **Light binding:** defaults, required fields, and string/integer coercion.
-- **Tool failures stay in the result** so the client can read and correct them.
-- **Two transports:** stdio, or streamable HTTP behind an app controller.
+Publish a PHP tool over stdio and HTTP with the same class. Switon discovers the tool, binds its arguments and turns the return value into MCP text.
 
 ## Installation
 
@@ -20,35 +12,45 @@ composer require switon/mcp
 
 ## Quick Start
 
+Save this as `app/Mcp/Tool/GreetTool.php` in a Switon application.
+
 ```php
-use App\Service\OrderService;
-use Switon\Core\Attribute\Autowired;
+namespace App\Mcp\Tool;
+
 use Switon\Mcp\AbstractTool;
 use Switon\Mcp\ToolSchema;
 
-class OrderStatusTool extends AbstractTool
+class GreetTool extends AbstractTool
 {
-    #[Autowired] protected OrderService $orders;
-
     public function schema(string $name): ToolSchema
     {
         return $this->schema ??= new ToolSchema(
-            description: 'Return order status by order ID',
-            properties: [
-                'orderId' => ['type' => 'integer'],
-            ],
-            required: ['orderId'],
+            description: 'Greet a person by name.',
+            properties: ['name' => ['type' => 'string']],
+            required: ['name'],
         );
     }
 
-    public function call(string $name, array $arguments): mixed
+    public function call(string $name, array $arguments): string
     {
-        return $this->orders->statusOf($arguments['orderId']);
+        return 'Hello, ' . $arguments['name'] . '!';
     }
 }
 ```
 
-Docs: https://github.com/switon-php/mcp/blob/main/docs/README.md
+Start the stdio server with `bash bin/mcp-serve` in an app that uses the Switon skeleton. A client can now discover `greet` in `tools/list` and send this request after initialization.
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"greet","arguments":{"name":"Ada"}}}
+```
+
+The first text block reads `Hello, Ada!`. Omit `name` and the client receives a tool error it can correct. No HTTP controller is needed for stdio.
+
+## Documentation
+
+- [Guide](docs/README.md) — Publish a tool, choose its name and connect a client.
+- [FAQ](docs/faq.md) — Why is a tool missing, listed twice or returning an error?
+- [Design](docs/design.md) — Why do argument errors and protocol errors take different paths?
 
 ## License
 

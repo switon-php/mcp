@@ -1,14 +1,6 @@
 # MCP Package {#mcp-package}
 
-`switon/mcp` serves an application tool catalog over the Model Context Protocol. Choose it when those tools should be callable from MCP clients over stdio or streamable HTTP. The package standardizes the catalog, light argument binding, and the JSON-RPC envelope. Each tool's behavior, the HTTP route, and authorization stay in the app.
-
-**Key features:**
-
-- **Tool contract:** one class implements `schema()` and `call()`.
-- **One catalog:** `Switon\Mcp\ToolsInterface` is the name map clients see.
-- **Discovery:** classes under `@app/Mcp/Tool/*Tool.php` join that map unless the name is already registered.
-- **Light binding:** defaults, required fields, and string/integer coercion. Extra fields stay. Booleans are rejected for those two types.
-- **Two transports:** stdio for desktop clients, streamable HTTP when the app owns the route.
+Use `switon/mcp` to publish application tools. To call a remote server from an agent, use `switon/mcp-client`. Both stdio and HTTP use the same tool classes and argument binder.
 
 ## Installation {#installation}
 
@@ -18,11 +10,11 @@
 composer require switon/mcp
 ```
 
-Streamable HTTP also needs `switon/http`. Stdio does not.
+Composer installs `switon/http` with this package. Only the HTTP entry needs an application route.
 
 ## Quick Start {#quick-start}
 
-Put one tool under `app/Mcp/Tool/`. The short class name without a trailing `Tool`, in snake_case, is the published name (`NowTool` becomes `now`).
+Start with the [standalone greeting example](../README.md) or expose an existing application service. For an `App\Service\OrderService` with `statusOf(int $id): string`, save this class as `app/Mcp/Tool/OrderStatusTool.php`.
 
 ```php
 namespace App\Mcp\Tool;
@@ -34,52 +26,65 @@ use Switon\Mcp\ToolSchema;
 
 class OrderStatusTool extends AbstractTool
 {
-    #[Autowired] protected OrderService $orders;
+    #[Autowired] protected OrderService $orderService;
 
     public function schema(string $name): ToolSchema
     {
         return $this->schema ??= new ToolSchema(
-            description: 'Return order status by order ID',
-            properties: [
-                'orderId' => ['type' => 'integer'],
-            ],
+            description: 'Look up the current status of one order.',
+            properties: ['orderId' => ['type' => 'integer']],
             required: ['orderId'],
         );
     }
 
-    public function call(string $name, array $arguments): mixed
+    public function call(string $name, array $arguments): string
     {
-        return $this->orders->statusOf($arguments['orderId']);
+        return $this->orderService->statusOf($arguments['orderId']);
     }
 }
 ```
 
-Serve it over stdio:
+### How do I test the first call? {#first-call}
+
+The Switon skeleton provides `bin/mcp-serve`, which runs `mcp:serve`. From the application root, pipe one JSON message per line. The example assumes an order service that can read order 42.
 
 ```bash
-bash bin/mcp-serve
+bash bin/mcp-serve <<'MCP'
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"demo","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"order_status","arguments":{"orderId":"42"}}}
+MCP
 ```
 
-That entry runs `mcp:serve` until stdin closes. An explicit name in config uses the key you write, and it wins over discovery:
+Expect three responses. The notification produces no line. Check that the catalog lists `order_status` and the last response contains `result.content[0].text`. The binder passes integer `42` to your service.
+
+### How do I connect Switon MCP Client? {#connect}
+
+In the client’s `~/.switon/mcp.yml`, point `cwd` at the server application.
 
 ```yaml
-# switon.yml
-Switon\Mcp\ToolsInterface:
-  tools:
-    order_get_status: App\Mcp\Tool\OrderStatusTool
+orders:
+  command: bash
+  args: [bin/mcp-serve]
+  cwd: /srv/orders
 ```
+
+Here `orders` is the client’s local server id and `order_status` is the tool name. With the client tools enabled, call `mcp_tools` with `{"server":"orders"}` and then `mcp_call` with `{"server":"orders","tool":"order_status","arguments":{"orderId":42}}`.
 
 ## Core Concepts {#core-concepts}
 
-Order follows the request: **catalog**, then **arguments**, then **result**, then **transport**.
-
 ### Catalog {#catalog}
 
-A tool is a `Switon\Mcp\ToolInterface`: `schema()` describes arguments, `call()` runs them. `tools/list` and `tools/call` only carry the tool name and an arguments object.
+Discovery removes the `Tool` suffix and converts the class name to snake case. `OrderStatusTool` becomes `order_status`. The registry checks **names**. A configured entry wins a collision, but registering the class as `order_get_status` leaves `order_status` available for discovery. See [explicit registration](#configuration) to publish one name only.
 
-`schema()` returning `null` hides that name from `all()` and `get()`. `has()` still reports the raw map entry, so discovery will not replace it.
+| Lookup | Meaning |
+| --- | --- |
+| `has($name)` | The name is registered, even when hidden |
+| `get($name)` | The published tool or `null` |
+| `all()` | All currently published tools |
 
-Cache the schema on the tool (`$this->schema ??= ...`). Listing and binding may call `schema()` more than once.
+Returning `null` from `schema()` hides the name from listing and invocation. The catalog and binder can both ask for a schema. Cache a fixed schema with `$this->schema ??=`. If visibility depends on the caller, evaluate that condition on each lookup before returning a cached schema.
 
 ### Arguments {#arguments}
 
@@ -88,36 +93,77 @@ Cache the schema on the tool (`$this->schema ??= ...`). Listing and binding may 
 - A property `default` fills a missing key.
 - `required` uses `isset`, so an explicit `null` still fails.
 - `string` accepts a string, or an int/float rendered with `(string)`.
-- `integer` accepts an int, or a string of digits with an optional sign.
+- `integer` accepts an int, or a signed decimal string within the PHP integer range. An out-of-range value fails before the tool runs.
 - Booleans fail both of those types. `"1"` and `1` still coerce into each other.
 - Other schema types are left unchanged.
 - Extra keys are kept. `additionalProperties: false` is written into the published schema only when you pass that flag. The binder does not reject extra keys.
 
-This is not a full JSON Schema engine.
+Validate nested values, enum choices and business rules in your tool before acting on them.
 
 ### Call result {#call-result}
 
-`call()` may return a plain value or a `Switon\Mcp\ToolResult`. A plain value becomes a successful result. Throw, or return `ToolResult` with a throwable, for a tool failure.
+A successful call produces one text block. Strings pass through. Other JSON-compatible values become JSON text, including `true`, `false` and `null`. An array result from the order service could look like this on the wire.
 
-Tool text uses JSON literals. `true`, `false`, and `null` stay `true`, `false`, and `null` in the text block.
+```json
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"orderId\":42,\"status\":\"paid\"}"}]}}
+```
 
-A missing, empty, or non-string tool name, or a non-object `arguments`, is JSON-RPC `-32602`. An unknown tool, a binder failure, and a throw from `call()` stay inside the result with `isError: true` and text `{class, content}`. Override `Switon\Mcp\ProtocolHandler::call()` and rethrow `Switon\Mcp\Exception\InvalidParamsException` when that failure should be `-32602` instead.
+| Input or outcome | Default response |
+| --- | --- |
+| `tools/call` with no `id` | No invocation and no JSON-RPC reply |
+| Missing or incorrect `jsonrpc` version | `-32600`. Send the string `"2.0"` |
+| Explicit invalid `id` on any method | `-32600` with a null response ID. Use an integer or nonblank string |
+| Missing tool name, null arguments or a nonempty argument list | `-32602` before lookup |
+| Unknown or hidden tool, binder rejection, thrown handler exception | `result.isError: true` with class and message in the text block |
+| `new ToolResult($content, isError: true)` | Tool error with application-defined content |
 
-`Switon\Mcp\Event\ToolCalling` runs after the tool is found and before binding. `Switon\Mcp\Event\ToolCalled` runs after a resolved tool returns, and its `result` is what the client receives. An unknown tool skips both.
+Omit `arguments` or send `{}` for a tool with no inputs. The associative JSON decoder represents both nested `{}` and `[]` as an empty PHP array. The default handler accepts either empty form. Use [a custom handler](faq.md#promote-invalid-params) if binder failures should become protocol errors.
+
+`ToolCalling` runs before binding. `ToolCalled` sees the argument map after the first event and the encoded tool result. It can replace the result. An unknown or hidden tool skips both events. See [event order](faq.md#events).
 
 ### Transport {#transport}
 
-Stdio and streamable HTTP share `Switon\Mcp\ProtocolHandlerInterface` and the same catalog.
+Stdio reads one JSON object per line until EOF. Keep stdout for protocol replies. Diagnostics belong on stderr. Invalid JSON and non-object lines are logged and skipped.
 
-Stdio is `bash bin/mcp-serve`. The process speaks JSON-RPC on stdin/stdout until stdin closes.
+Skeleton already registers `/mcp`. Update its existing controller instead of registering a second route. For a new host, apply your application’s access checks to both actions below. A successful notification receives HTTP 202 with no body. A malformed notification returns 400 and a failing notification handler returns 500. A tool failure reported in `result.isError` still returns HTTP 200.
 
-Streamable HTTP is an app controller. Inject `Switon\Mcp\HttpServerInterface`, return `handle()` from `POST`, and return `terminate()` from `DELETE` (HTTP 204). `handle()` checks `Origin` and `Accept`, then writes the JSON-RPC body. A successful `initialize` sets response header `Mcp-Session-Id` (20 characters). The client sends that header on later requests. Tools read it, plus `Authorization: Bearer` or query `access_key`, from `Switon\Mcp\SessionInterface`.
+```php
+namespace App\Controller;
 
-`resources/list` and `prompts/list` answer with empty lists. This package does not implement resources or prompts.
+use Switon\Core\Attribute\Autowired;
+use Switon\Http\Controller;
+use Switon\Http\ResponseInterface;
+use Switon\Mcp\HttpServerInterface;
+use Switon\Routing\Attribute\DeleteMapping;
+use Switon\Routing\Attribute\PostMapping;
+use Switon\Routing\Attribute\RequestMapping;
+
+#[RequestMapping('/mcp')]
+class McpController extends Controller
+{
+    #[Autowired] protected HttpServerInterface $httpServer;
+
+    #[PostMapping('')]
+    public function indexAction(): ResponseInterface
+    {
+        return $this->httpServer->handle();
+    }
+
+    #[DeleteMapping('')]
+    public function deleteAction(): ResponseInterface
+    {
+        return $this->httpServer->terminate();
+    }
+}
+```
+
+Send `Accept: application/json, text/event-stream`. A successful initialization issues a 20-character `Mcp-Session-Id` header. The client can send it back on later requests. `SessionInterface` reads the current request. DELETE returns 204. The package keeps no session registry and does not authenticate callers or revoke stored state.
+
+`resources/list` and `prompts/list` return empty lists. The default server provides no GET event stream.
 
 ## Configuration {#configuration}
 
-Register an explicit tool when the published name should not follow the class name. Leave discovery on for `app/Mcp/Tool/*Tool.php`.
+To publish only `order_get_status`, register that name and remove the default discovery glob. An empty map alone leaves the merged default in place.
 
 ```yaml
 # switon.yml
@@ -125,14 +171,18 @@ Switon\Mcp\ToolsInterface:
   tools:
     order_get_status: App\Mcp\Tool\OrderStatusTool
 
+Switon\Mcp\ToolDiscoveryInterface:
+  files:
+    '@app/Mcp/Tool/*Tool.php': null
+
 Switon\Mcp\ServerInfoInterface:
   name: my-app
   version: '1.0.0'
 ```
 
-`ServerInfoInterface` supplies `initialize`: `name`, `version`, optional `description` (sent as `instructions`), and the protocol version used when the client does not request `2025-03-26` or `2024-11-05`.
+The initialization result uses `ServerInfoInterface` for `name`, `version`, optional `description` (sent as `instructions`), and the protocol version used when the client does not request `2025-03-26` or `2024-11-05`.
 
-When `Origin` is present, an empty `allowedOrigins` allows only the request's own scheme and host. Set the list to allow other origins:
+When `Origin` is present, an empty `allowedOrigins` allows only the request's own scheme and host. Additional origins can be listed explicitly.
 
 ```yaml
 Switon\Mcp\Transport\HttpTransportInterface:
@@ -141,8 +191,6 @@ Switon\Mcp\Transport\HttpTransportInterface:
 ```
 
 ### Option Discovery {#option-discovery}
-
-Run:
 
 ```bash
 bash bin/console config:options 'Switon\Mcp\ToolsInterface'

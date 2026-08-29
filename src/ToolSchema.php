@@ -47,7 +47,8 @@ class ToolSchema
     }
 
     /**
-     * Full catalog entry as-is (no key stripping).
+     * Retain the full definition locally. The default tools/list response uses
+     * the registry name, description and {@see jsonSchema()} only.
      *
      * @param array<string, mixed> $definition
      */
