@@ -14,6 +14,7 @@ use Switon\Mcp\Exception\ToolNotFoundException;
 use Switon\Mcp\Exception\UnsupportedMethodException;
 use Throwable;
 
+use function array_is_list;
 use function array_key_exists;
 use function is_array;
 use function is_int;
@@ -55,17 +56,16 @@ class ProtocolHandler implements ProtocolHandlerInterface
             return $this->error($request, -32600, 'method must be a string');
         }
 
-        if (array_key_exists('params', $request) && !is_array($request['params'])) {
-            return $this->error($request, -32602, 'params must be an object');
-        }
-
         $method = $request['method'];
         // A notification cannot acknowledge a side effect. Do not run it as a tool.
         if ($method === 'tools/call' && $id === null) {
             return [];
         }
 
-        $params = $request['params'] ?? [];
+        $params = array_key_exists('params', $request) ? $request['params'] : [];
+        if (!is_array($params) || ($params !== [] && array_is_list($params))) {
+            return $this->error($request, -32602, 'params must be an object');
+        }
 
         try {
             if (str_starts_with($method, 'notifications/')) {
@@ -189,8 +189,8 @@ class ProtocolHandler implements ProtocolHandlerInterface
             InvalidParamsException::raise('name is required');
         }
 
-        $arguments = $params['arguments'] ?? [];
-        if (!is_array($arguments)) {
+        $arguments = array_key_exists('arguments', $params) ? $params['arguments'] : [];
+        if (!is_array($arguments) || ($arguments !== [] && array_is_list($arguments))) {
             InvalidParamsException::raise('arguments must be an object');
         }
 

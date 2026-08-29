@@ -123,6 +123,32 @@ class ProtocolHandlerTest extends TestCase
         $this->assertSame(3, $calls);
     }
 
+    public function testMalformedArgumentsNeverReachTheTool(): void
+    {
+        $calls = 0;
+        $tool = new CallbackTool(new ToolSchema(), static function () use (&$calls): void {
+            $calls++;
+        });
+        $handler = $this->makeProtocolHandlerWithTool('save', $tool);
+        foreach ([null, ['value'], false] as $arguments) {
+            $reply = $this->dispatch($handler, [
+                'jsonrpc' => '2.0', 'id' => 0, 'method' => 'tools/call',
+                'params' => ['name' => 'save', 'arguments' => $arguments],
+            ]);
+            $this->assertSame(-32602, $reply['error']['code'] ?? null);
+        }
+        $this->assertSame(0, $calls);
+        $this->dispatch($handler, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'save']]);
+        $this->assertSame(1, $calls);
+    }
+
+    public function testNonEmptyListIsNotAParamsObject(): void
+    {
+        $handler = $this->makeProtocolHandler([]);
+        $reply = $this->dispatch($handler, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping', 'params' => [1]]);
+        $this->assertSame(-32602, $reply['error']['code'] ?? null);
+    }
+
     public function testInitializeReturnsServerInfo(): void
     {
         $protocolHandler = $this->makeProtocolHandler(['order_get_status']);
