@@ -1,10 +1,11 @@
 {
   "name": "switon/mcp",
-  "description": "Model Context Protocol tool catalog for Switon Framework",
+  "description": "MCP server for publishing Switon tools over stdio and Streamable HTTP",
   "type": "library",
   "keywords": [
     "switon",
     "mcp",
+    "mcp-server",
     "model-context-protocol",
     "tools"
   ],
