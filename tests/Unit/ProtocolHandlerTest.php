@@ -98,6 +98,15 @@ class ProtocolHandlerTest extends TestCase
         }
     }
 
+    public function testListKeepsNumericToolNamesAsStrings(): void
+    {
+        $handler = $this->makeProtocolHandler(['order_status']);
+        $this->tools->add('123', new CallbackTool(new ToolSchema(), static fn () => 'ok'));
+        $reply = $this->dispatch($handler, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list']);
+
+        $this->assertSame(['order_status', '123'], array_column($reply['result']['tools'] ?? [], 'name'));
+    }
+
     public function testOnlyIdentifiedToolCallsMayHaveSideEffects(): void
     {
         $calls = 0;

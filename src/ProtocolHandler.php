@@ -163,6 +163,7 @@ class ProtocolHandler implements ProtocolHandlerInterface
     {
         $listed = [];
         foreach ($tools->all() as $name => $tool) {
+            $name = (string)$name;
             $schema = $tool->schema($name);
             if ($schema === null) {
                 continue;

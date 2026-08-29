@@ -21,7 +21,7 @@ class Tools implements ToolsInterface
     {
         $out = [];
         foreach ($this->tools as $name => $tool) {
-            if ($tool->schema($name) === null) {
+            if ($tool->schema((string)$name) === null) {
                 continue;
             }
 
