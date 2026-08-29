@@ -14,9 +14,12 @@ use Switon\Mcp\Exception\ToolNotFoundException;
 use Switon\Mcp\Exception\UnsupportedMethodException;
 use Throwable;
 
+use function array_key_exists;
 use function is_array;
+use function is_int;
 use function is_string;
 use function str_starts_with;
+use function trim;
 
 /**
  * Default MCP JSON-RPC protocol handler.
@@ -36,6 +39,13 @@ class ProtocolHandler implements ProtocolHandlerInterface
     public function handle(array $request, ToolsInterface $tools): array
     {
         $id = $request['id'] ?? null;
+        if (array_key_exists('id', $request) && !is_int($id) && (!is_string($id) || trim($id) === '')) {
+            return $this->error([], -32600, 'id must be an integer or a nonblank string');
+        }
+
+        if (($request['jsonrpc'] ?? null) !== '2.0') {
+            return $this->error($request, -32600, 'jsonrpc must be "2.0"');
+        }
 
         if (!array_key_exists('method', $request)) {
             return $this->error($request, -32600, 'method is required');
@@ -50,6 +60,11 @@ class ProtocolHandler implements ProtocolHandlerInterface
         }
 
         $method = $request['method'];
+        // A notification cannot acknowledge a side effect. Do not run it as a tool.
+        if ($method === 'tools/call' && $id === null) {
+            return [];
+        }
+
         $params = $request['params'] ?? [];
 
         try {

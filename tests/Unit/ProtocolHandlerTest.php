@@ -71,6 +71,58 @@ class ProtocolHandlerTest extends TestCase
         $this->assertSame([], $response['result']);
     }
 
+    public function testWrongOrMissingJsonRpcVersionCannotInvokeATool(): void
+    {
+        $calls = 0;
+        $tool = new CallbackTool(new ToolSchema(), static function () use (&$calls): void {
+            $calls++;
+        });
+        $handler = $this->makeProtocolHandlerWithTool('save', $tool);
+        $request = ['id' => 7, 'method' => 'tools/call', 'params' => ['name' => 'save']];
+
+        foreach ([[], ['jsonrpc' => '1.0'], ['jsonrpc' => 2]] as $version) {
+            $reply = $this->dispatch($handler, $version + $request);
+            $this->assertSame(-32600, $reply['error']['code'] ?? null);
+            $this->assertSame(7, $reply['id']);
+        }
+        $this->assertSame(0, $calls);
+    }
+
+    public function testInvalidIdsAreRejectedBeforeDispatchForEveryMethod(): void
+    {
+        $handler = $this->makeProtocolHandler([]);
+        foreach (['ping' => false, 'initialize' => [], 'tools/list' => ' ', 'notifications/initialized' => null] as $method => $id) {
+            $reply = $this->dispatch($handler, ['jsonrpc' => '2.0', 'method' => $method, 'id' => $id]);
+            $this->assertSame(-32600, $reply['error']['code'] ?? null);
+            $this->assertNull($reply['id']);
+        }
+    }
+
+    public function testOnlyIdentifiedToolCallsMayHaveSideEffects(): void
+    {
+        $calls = 0;
+        $tool = new CallbackTool(new ToolSchema(), static function () use (&$calls): string {
+            $calls++;
+
+            return 'saved';
+        });
+        $handler = $this->makeProtocolHandlerWithTool('save', $tool);
+        $request = ['jsonrpc' => '2.0', 'method' => 'tools/call', 'params' => ['name' => 'save']];
+        $this->assertSame([], $this->dispatch($handler, $request));
+        foreach ([null, false, 1.5, [], '  '] as $id) {
+            $reply = $this->dispatch($handler, $request + ['id' => $id]);
+            $this->assertSame(-32600, $reply['error']['code']);
+            $this->assertNull($reply['id']);
+        }
+        $this->assertSame(0, $calls);
+        foreach ([0, '0', 'request-1'] as $id) {
+            $reply = $this->dispatch($handler, $request + ['id' => $id]);
+            $this->assertSame($id, $reply['id']);
+            $this->assertSame('saved', $reply['result']['content'][0]['text']);
+        }
+        $this->assertSame(3, $calls);
+    }
+
     public function testInitializeReturnsServerInfo(): void
     {
         $protocolHandler = $this->makeProtocolHandler(['order_get_status']);
