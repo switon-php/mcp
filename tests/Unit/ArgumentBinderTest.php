@@ -120,6 +120,23 @@ class ArgumentBinderTest extends TestCase
         }
     }
 
+    public function testIntegerCoercionMustPreserveTheId(): void
+    {
+        $schema = new ToolSchema(properties: ['id' => ['type' => 'integer']]);
+        $binder = new ArgumentBinder();
+        foreach (['+0012', '-0012', '000', (string) PHP_INT_MAX, (string) PHP_INT_MIN] as $id) {
+            $this->assertSame((int) $id, $binder->bind($schema, ['id' => $id])['id']);
+        }
+        foreach ([PHP_INT_MAX . '0', PHP_INT_MIN . '0'] as $id) {
+            try {
+                $binder->bind($schema, ['id' => $id]);
+                $this->fail('An out-of-range id must not be saturated.');
+            } catch (InvalidParamsException $e) {
+                $this->assertStringContainsString('id', $e->getMessage());
+            }
+        }
+    }
+
     public function testBindRejectsBadInteger(): void
     {
         $schema = new ToolSchema(

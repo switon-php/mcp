@@ -11,6 +11,7 @@ use function is_array;
 use function is_float;
 use function is_int;
 use function is_string;
+use function ltrim;
 use function preg_match;
 
 /**
@@ -50,12 +51,16 @@ class ArgumentBinder implements ArgumentBinderInterface
                     : ((is_int($value) || is_float($value))
                         ? (string) $value
                         : InvalidParamsException::raise('{name} must be a string', ['name' => $name]));
-            } elseif ($type === 'integer') {
-                $arguments[$name] = is_int($value)
-                    ? $value
-                    : ((is_string($value) && preg_match('#^[+\-]?\d+$#', $value) === 1)
-                        ? (int) $value
-                        : InvalidParamsException::raise('{name} must be an integer', ['name' => $name]));
+            } elseif ($type === 'integer' && !is_int($value)) {
+                if (!is_string($value) || preg_match('#^[+\-]?\d+$#D', $value) !== 1) {
+                    InvalidParamsException::raise('{name} must be an integer', ['name' => $name]);
+                }
+                $integer = (int) $value;
+                // PHP saturates an out-of-range cast. Never look up a different record.
+                if (ltrim($value, '+-0') !== ltrim((string) $integer, '-0')) {
+                    InvalidParamsException::raise('{name} is outside the integer range', ['name' => $name]);
+                }
+                $arguments[$name] = $integer;
             }
         }
 
