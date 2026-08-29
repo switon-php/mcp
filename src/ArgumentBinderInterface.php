@@ -7,13 +7,15 @@ namespace Switon\Mcp;
 use Switon\Core\Attribute\AiEntry;
 
 /**
- * Prepare top-level MCP tool arguments before invocation.
+ * Bind incoming MCP arguments on the server before invoking the tool.
  *
  * Guidance: validate nested values, enums and business rules in the tool.
  *
+ * @see \Switon\Mcp\ToolInterface::schema() Argument definitions
+ * @see \Switon\Mcp\ToolInterface::call() Receives bound values
  * @see \Switon\Mcp\ArgumentBinder
  */
-#[AiEntry('mcp-arguments')]
+#[AiEntry('mcp-arguments', 'mcp-server-arguments')]
 interface ArgumentBinderInterface
 {
     /**

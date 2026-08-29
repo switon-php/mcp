@@ -14,6 +14,9 @@ use Switon\Core\Attribute\AiEntry;
  * - notification handling: NotificationsInterface
  * - tool result and outgoing envelope: ToolCalled / TransportWrite
  *
+ * @see \Switon\Mcp\ToolInterface Publish a tool
+ * @see \Switon\Mcp\StdioServerInterface
+ * @see \Switon\Mcp\HttpServerInterface
  * @see \Switon\Mcp\Event\ToolCalled
  * @see \Switon\Mcp\Event\TransportWrite
  * @see \Switon\Mcp\ProtocolHandler

@@ -18,12 +18,15 @@ use Switon\Core\Attribute\AiEntry;
  * Road-signs:
  * - tool implementation / schema cache: AbstractTool
  * - explicit registration / filesystem discovery: Tools / ToolDiscovery
- * - tool parameters: ToolSchema
+ * - request dispatch: ProtocolHandlerInterface
+ * - tool parameters / explicit result: ToolSchema / ToolResult
  * - required arguments / defaults / scalar types: ArgumentBinderInterface
  *
  * @see \Switon\Mcp\AbstractTool
  * @see \Switon\Mcp\Tools
  * @see \Switon\Mcp\ToolDiscovery
+ * @see \Switon\Mcp\ProtocolHandlerInterface
+ * @see \Switon\Mcp\ToolResult
  * @see \Switon\Mcp\ToolSchema
  * @see \Switon\Mcp\ArgumentBinderInterface
  */
