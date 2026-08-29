@@ -62,7 +62,7 @@ class StdioTransportTest extends TestCase
 
     public function testReadStreamSkipsInvalidJsonAndNonObjectPayload(): void
     {
-        $stream = $this->memoryStream("{bad}\n\"text\"\n{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"ping\"}\n");
+        $stream = $this->memoryStream("{bad}\n\"text\"\n[]\n[1]\n{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"ping\"}\n");
         $request = $this->makeTestableTransport()->readStream($stream);
 
         $this->assertSame(3, $request['id']);

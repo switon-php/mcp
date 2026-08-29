@@ -59,7 +59,7 @@ class StdioTransport implements StdioTransportInterface
                 continue;
             }
 
-            if (!is_array($request)) {
+            if (!is_array($request) || $line[0] !== '{') {
                 $this->logStderr('MCP stdio request must decode to an object.');
                 continue;
             }
