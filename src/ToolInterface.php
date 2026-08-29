@@ -17,6 +17,7 @@ use Switon\Core\Attribute\AiEntry;
  * Guidance: Extend `AbstractTool` and cache the schema with `$this->schema ??= new ToolSchema(...)` because listing and binding can request it repeatedly.
  *
  * Road-signs:
+ * - OrderStatusTool and first call: `switon/mcp/docs/README.md#quick-start`
  * - tool implementation / schema cache: AbstractTool
  * - explicit registration / filesystem discovery: Tools / ToolDiscovery
  * - MCP server request dispatch: ProtocolHandlerInterface
