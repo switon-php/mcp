@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Switon\Mcp\Transport;
 
 /**
- * MCP stdio I/O: newline-delimited JSON-RPC over stdin/stdout.
+ * MCP server transport for newline-delimited JSON-RPC over stdin/stdout.
  *
  * @see \Switon\Mcp\Transport\StdioTransport
  * @see \Switon\Mcp\StdioServerInterface

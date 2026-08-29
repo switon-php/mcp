@@ -7,7 +7,7 @@ namespace Switon\Mcp;
 use Switon\Core\Attribute\AiEntry;
 
 /**
- * Bind incoming MCP arguments on the server before invoking the tool.
+ * Bind incoming `tools/call` arguments on the MCP server before invoking the tool.
  *
  * Guidance: validate nested values, enums and business rules in the tool.
  *

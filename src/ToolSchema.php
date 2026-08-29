@@ -9,7 +9,7 @@ use stdClass;
 use function is_array;
 
 /**
- * MCP tool catalog entry: `$definition` bag as the source of truth.
+ * MCP tool schema for clients. `$definition` holds the description and input schema.
  *
  * Guidance: describe the tool for MCP clients only. Invocation goes through
  * {@see ToolInterface::call()} — this type has no local handler.

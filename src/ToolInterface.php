@@ -7,7 +7,8 @@ namespace Switon\Mcp;
 use Switon\Core\Attribute\AiEntry;
 
 /**
- * Tool served over MCP.
+ * MCP tool contract for the server. For a read-only tool, keep `call()` free of writes.
+ * The tool schema describes inputs and cannot enforce read-only behavior.
  *
  * A `tools/call` request carries only `{name, arguments}`. Implement `schema()` and
  * `call()` for this shape. A null schema disables the tool. Explicit registrations
@@ -18,10 +19,12 @@ use Switon\Core\Attribute\AiEntry;
  * Road-signs:
  * - tool implementation / schema cache: AbstractTool
  * - explicit registration / filesystem discovery: Tools / ToolDiscovery
- * - request dispatch: ProtocolHandlerInterface
+ * - MCP server request dispatch: ProtocolHandlerInterface
  * - tool parameters / explicit result: ToolSchema / ToolResult
  * - required arguments / defaults / scalar types: ArgumentBinderInterface
  *
+ * @see \Switon\Ai\ToolInterface In-process agent tools (switon/ai)
+ * @see \Switon\McpClient\ClientInterface::callTool() Invoke a remote tool (switon/mcp-client)
  * @see \Switon\Mcp\AbstractTool
  * @see \Switon\Mcp\Tools
  * @see \Switon\Mcp\ToolDiscovery

@@ -7,7 +7,7 @@ namespace Switon\Mcp;
 use Switon\Core\Attribute\AiEntry;
 
 /**
- * MCP tool catalog for list and invoke.
+ * MCP server tool registry for `tools/list` and `tools/call`.
  *
  * @see \Switon\Mcp\Tools
  */

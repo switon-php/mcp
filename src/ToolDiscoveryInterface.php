@@ -7,7 +7,7 @@ namespace Switon\Mcp;
 use Switon\Core\Attribute\AiEntry;
 
 /**
- * Optional filesystem discovery of {@see ToolInterface} classes into {@see ToolsInterface}.
+ * MCP server tool discovery registers classes matching configured file globs in {@see ToolsInterface}.
  *
  * @see \Switon\Mcp\ToolDiscovery
  */

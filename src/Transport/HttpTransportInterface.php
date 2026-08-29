@@ -7,7 +7,7 @@ namespace Switon\Mcp\Transport;
 use Switon\Http\ResponseInterface;
 
 /**
- * Streamable HTTP MCP I/O: read JSON-RPC from the request, write the response.
+ * MCP server transport for Streamable HTTP requests and JSON-RPC responses.
  *
  * Prefer {@see \Switon\Mcp\HttpServerInterface} from app controllers; this type is raw HTTP I/O.
  *
